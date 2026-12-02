@@ -1527,6 +1527,13 @@ var FunctionQueryTests = []QueryTest{
 		ExpectedWarning:       1411,
 	},
 	{
+		// https://github.com/dolthub/dolt/issues/12677
+		Query:                 `SELECT INET6_ATON(CONVERT('1::1' USING ucs2))`,
+		Expected:              []sql.Row{{nil}},
+		ExpectedWarningsCount: 1,
+		ExpectedWarning:       1411,
+	},
+	{
 		Query:    `SELECT INET6_NTOA(UNHEX("1234ffff5678ffff1234ffff5678ffff"))`,
 		Expected: []sql.Row{{"1234:ffff:5678:ffff:1234:ffff:5678:ffff"}},
 	},

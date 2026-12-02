@@ -81,7 +81,14 @@ func (c *ConvertUsing) Eval(ctx *sql.Context, row sql.Row) (interface{}, error) 
 		return nil, nil
 	}
 
-	newString := c.TargetCharSet.Encoder().EncodeReplaceUnknown(valBytes)
+	// CONVERT USING accepts every named character set. Many of those sets
+	// (big5, sjis, utf16le, ...) still have a nil encoder. Calling through
+	// that nil panics; report the charset as unimplemented instead.
+	encoder := c.TargetCharSet.Encoder()
+	if encoder == nil {
+		return nil, sql.ErrCharSetNotYetImplementedTemp.New(c.TargetCharSet.Name())
+	}
+	newString := encoder.EncodeReplaceUnknown(valBytes)
 	return encodings.BytesToString(newString), nil
 }
 
