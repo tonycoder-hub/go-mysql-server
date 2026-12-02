@@ -81,7 +81,12 @@ func (c *ConvertUsing) Eval(ctx *sql.Context, row sql.Row) (interface{}, error) 
 		return nil, nil
 	}
 
-	newString := c.TargetCharSet.Encoder().EncodeReplaceUnknown(valBytes)
+	// A nil encoder panics; unimplemented character sets return an error.
+	encoder := c.TargetCharSet.Encoder()
+	if encoder == nil {
+		return nil, sql.ErrCharSetNotYetImplementedTemp.New(c.TargetCharSet.Name())
+	}
+	newString := encoder.EncodeReplaceUnknown(valBytes)
 	return encodings.BytesToString(newString), nil
 }
 

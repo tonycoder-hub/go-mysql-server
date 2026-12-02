@@ -155,6 +155,16 @@ func TestInet6Aton(t *testing.T) {
 	}
 }
 
+func TestInet6AtonOfUcs2Convert(t *testing.T) {
+	ctx := sql.NewEmptyContext()
+	conv := expression.NewConvertUsing(expression.NewLiteral("1::1", types.LongText), sql.CharacterSet_ucs2)
+	v, err := NewInet6Aton(ctx, conv).Eval(ctx, nil)
+	require.NoError(t, err)
+	require.Nil(t, v)
+	require.Len(t, ctx.Warnings(), 1)
+	require.Equal(t, 1411, ctx.Warnings()[0].Code)
+}
+
 func TestInet6Ntoa(t *testing.T) {
 	f := NewInet6Ntoa(sql.NewEmptyContext(), expression.NewGetField(0, types.LongText, "", false))
 	testCases := []struct {

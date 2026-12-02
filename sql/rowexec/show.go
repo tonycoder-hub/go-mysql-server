@@ -39,7 +39,7 @@ func (b *BaseBuilder) buildShowCharset(ctx *sql.Context, n *plan.ShowCharset, ro
 	var rows []sql.Row
 	iter := sql.NewCharacterSetsIterator()
 	for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
-		if charset.Encoder != nil && charset.BinaryCollation.Sorter() != nil && charset.DefaultCollation.Sorter() != nil {
+		if charset.VisibleInShowCharset() {
 			rows = append(rows, sql.Row{
 				charset.Name,
 				charset.Description,

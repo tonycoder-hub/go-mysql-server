@@ -53,4 +53,31 @@ func TestConvertUsingMalformedString(t *testing.T) {
 		require.Equal(t, "a\xffb", result)
 		require.Empty(t, ctx.Warnings())
 	})
+
+	t.Run("ucs2 encodes BMP characters as UTF-16BE", func(t *testing.T) {
+		ctx := sql.NewEmptyContext()
+		result, err := NewConvertUsing(NewLiteral("1::1", types.LongText), sql.CharacterSet_ucs2).Eval(ctx, nil)
+		require.NoError(t, err)
+		require.Equal(t, "\x001\x00:\x00:\x001", result)
+
+		eacute, err := NewConvertUsing(NewLiteral("é", types.LongText), sql.CharacterSet_ucs2).Eval(ctx, nil)
+		require.NoError(t, err)
+		require.Equal(t, "\x00\xe9", eacute)
+	})
+
+	t.Run("ucs2 replaces supplementary characters with U+003F", func(t *testing.T) {
+		ctx := sql.NewEmptyContext()
+		result, err := NewConvertUsing(NewLiteral("😀", types.LongText), sql.CharacterSet_ucs2).Eval(ctx, nil)
+		require.NoError(t, err)
+		require.Equal(t, "\x00?", result)
+	})
+
+	t.Run("unimplemented charset returns an error", func(t *testing.T) {
+		ctx := sql.NewEmptyContext()
+		for _, charset := range []sql.CharacterSetID{sql.CharacterSet_big5, sql.CharacterSet_utf16le} {
+			_, err := NewConvertUsing(NewLiteral("a", types.LongText), charset).Eval(ctx, nil)
+			require.Error(t, err)
+			require.True(t, sql.ErrCharSetNotYetImplementedTemp.Is(err), "unexpected error: %v", err)
+		}
+	})
 }

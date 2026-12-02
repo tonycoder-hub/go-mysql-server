@@ -698,6 +698,14 @@ func (b *Builder) buildUnaryScalar(inScope *scope, e *ast.UnaryExpr) sql.Express
 					b.handleErr(err)
 				}
 			}
+			// CreateLongText panics when the resolved collation has no sorter.
+			if collation.Sorter() == nil {
+				b.handleErr(sql.ErrCollationNotYetImplementedTemp.New(collation.Name()))
+			}
+			textType, err := types.CreateString(query.Type_TEXT, types.LongTextBlobMax/collation.CharacterSet().MaxLength(), collation)
+			if err != nil {
+				b.handleErr(err)
+			}
 
 			// Character set introducers only work on string literals
 			expr := b.buildScalar(inScope, e.Expr)
@@ -714,14 +722,14 @@ func (b *Builder) buildUnaryScalar(inScope *scope, e *ast.UnaryExpr) sql.Express
 					err := sql.ErrCharSetInvalidString.New(charSet.Name(), strLiteral)
 					b.handleErr(err)
 				}
-				return expression.NewLiteral(encodings.BytesToString(decodedLiteral), types.CreateLongText(collation))
+				return expression.NewLiteral(encodings.BytesToString(decodedLiteral), textType)
 			} else if byteLiteral, ok := literal.([]byte); ok {
 				decodedLiteral, ok := charSet.Encoder().Decode(byteLiteral)
 				if !ok {
 					err := sql.ErrCharSetInvalidString.New(charSet.Name(), strLiteral)
 					b.handleErr(err)
 				}
-				return expression.NewLiteral(decodedLiteral, types.CreateLongText(collation))
+				return expression.NewLiteral(decodedLiteral, textType)
 			} else {
 				// Should not be possible
 				err := fmt.Errorf("expression literal returned type `%s` but literal value had type `%T`",

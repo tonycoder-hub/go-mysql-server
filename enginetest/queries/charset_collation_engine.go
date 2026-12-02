@@ -118,6 +118,14 @@ var CharsetCollationEngineTests = []ScriptTest{
 				Query:       "ALTER TABLE test3 MODIFY COLUMN v1 VARCHAR(255) COLLATE utf8mb4_sr_latn_0900_as_cs;",
 				ExpectedErr: sql.ErrCollationNotYetImplementedTemp,
 			},
+			{
+				Query:       "CREATE TABLE test_ucs2 (pk BIGINT PRIMARY KEY, v1 VARCHAR(255) CHARACTER SET ucs2);",
+				ExpectedErr: sql.ErrCollationNotYetImplementedTemp,
+			},
+			{
+				Query:       "SELECT _ucs2 0x0061;",
+				ExpectedErr: sql.ErrCollationNotYetImplementedTemp,
+			},
 		},
 	},
 	{

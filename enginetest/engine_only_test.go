@@ -445,21 +445,30 @@ func TestRecursiveViewDefinition(t *testing.T) {
 	enginetest.TestRecursiveViewDefinition(t, enginetest.NewDefaultMemoryHarness())
 }
 
+// showCharsetRows lists character sets SHOW CHARSET returns, optionally filtered.
+func showCharsetRows(match func(sql.CharacterSet) bool) []sql.Row {
+	var rows []sql.Row
+	iter := sql.NewCharacterSetsIterator()
+	for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
+		if !charset.VisibleInShowCharset() {
+			continue
+		}
+		if match != nil && !match(charset) {
+			continue
+		}
+		rows = append(rows, sql.Row{
+			charset.Name,
+			charset.Description,
+			charset.DefaultCollation.String(),
+			uint64(charset.MaxLength),
+		})
+	}
+	return rows
+}
+
 func TestShowCharset(t *testing.T) {
 	iterForAllImplemented := func(t *testing.T) []sql.Row {
-		var rows []sql.Row
-		iter := sql.NewCharacterSetsIterator()
-		for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
-			if charset.Encoder != nil {
-				rows = append(rows, sql.Row{
-					charset.Name,
-					charset.Description,
-					charset.DefaultCollation.String(),
-					uint64(charset.MaxLength),
-				})
-			}
-		}
-		return rows
+		return showCharsetRows(nil)
 	}
 
 	tests := []struct {
@@ -477,55 +486,25 @@ func TestShowCharset(t *testing.T) {
 		{
 			Query: "SHOW CHARSET LIKE 'utf8%'",
 			RowGen: func(t *testing.T) []sql.Row {
-				var rows []sql.Row
-				iter := sql.NewCharacterSetsIterator()
-				for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
-					if charset.Encoder != nil && strings.HasPrefix(charset.Name, "utf8") {
-						rows = append(rows, sql.Row{
-							charset.Name,
-							charset.Description,
-							charset.DefaultCollation.String(),
-							uint64(charset.MaxLength),
-						})
-					}
-				}
-				return rows
+				return showCharsetRows(func(charset sql.CharacterSet) bool {
+					return strings.HasPrefix(charset.Name, "utf8")
+				})
 			},
 		},
 		{
 			Query: "SHOW CHARSET WHERE Charset='binary'",
 			RowGen: func(t *testing.T) []sql.Row {
-				var rows []sql.Row
-				iter := sql.NewCharacterSetsIterator()
-				for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
-					if charset.Encoder != nil && charset.Name == "binary" {
-						rows = append(rows, sql.Row{
-							charset.Name,
-							charset.Description,
-							charset.DefaultCollation.String(),
-							uint64(charset.MaxLength),
-						})
-					}
-				}
-				return rows
+				return showCharsetRows(func(charset sql.CharacterSet) bool {
+					return charset.Name == "binary"
+				})
 			},
 		},
 		{
 			Query: `SHOW CHARSET WHERE Charset = 'foo'`,
 			RowGen: func(t *testing.T) []sql.Row {
-				var rows []sql.Row
-				iter := sql.NewCharacterSetsIterator()
-				for charset, ok := iter.Next(); ok; charset, ok = iter.Next() {
-					if charset.Encoder != nil && charset.Name == "foo" {
-						rows = append(rows, sql.Row{
-							charset.Name,
-							charset.Description,
-							charset.DefaultCollation.String(),
-							uint64(charset.MaxLength),
-						})
-					}
-				}
-				return rows
+				return showCharsetRows(func(charset sql.CharacterSet) bool {
+					return charset.Name == "foo"
+				})
 			},
 		},
 	}
